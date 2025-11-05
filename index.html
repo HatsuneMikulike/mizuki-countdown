@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>点击式故事展示 - 晓山瑞希</title>
+    <link rel="stylesheet" href="style.css"> 
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght=300;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div class="space-container" id="story-container">
+        
+        <div id="display-content" class="content-wrapper">
+            </div>
+
+        <p class="click-prompt" id="click-prompt">点 击 或 滚 轮 继 续 / 滚 轮 返 回</p> 
+    </div>
+
+    <script>
+        // ----------------- 全局变量 -----------------
+        let currentStage = 0;
+        let countdownInterval; 
+        // 防抖动：防止滚轮或快速点击时连续触发
+        let isTransitioning = false; 
+
+        const storyContainer = document.getElementById('story-container');
+        const displayContent = document.getElementById('display-content');
+        const clickPrompt = document.getElementById('click-prompt');
+
+        // **设置您的目标日期和时间**
+        const targetDate = new Date("2026-08-27T00:00:00").getTime(); 
+
+        // ----------------- 故事数据定义 -----------------
+        // 注意：请替换所有 backgroundImg 和 imageSrc 的文件名
+        const storyStages = [
+            // 阶段 0: 倒计时
+            { type: 'countdown', backgroundImg: 'mizuki_bg.jpg' }, 
+            
+            // 阶段 1: 人物简介
+            {
+                type: 'text',
+                title: "晓山瑞希 (Akiyama Mizuki)",
+                text: "“25時、ナイトコードで。”的影片制作成员。性格开朗，但内心隐藏着不为人知的秘密。她擅长服装设计和搭配。",
+                backgroundImg: '楽しい刺繍の時間_特訓前.png'
+            },
+            
+            // 阶段 2: 角色信息 - 数据卡片
+            {
+                type: 'table', 
+                title: "晓山瑞希 - 基础信息 (定制化卡片)",
+                backgroundImg: '気づいてしまった想い_特訓後.jpeg',
+                data: [
+                    { key: "名前 (姓名)", value: "暁山 瑞希 (あきやま みずき)" },
+                    { key: "CV (声优)", value: "佐藤 日向" },
+                    { key: "誕生日 (生日)", value: "8月27日" },
+                    { key: "学校", value: "神山高校 2-B" },
+                    { key: "特技", value: "洋服のアレンジ (服装设计)" },
+                ]
+            },
+
+            // 阶段 3: 立绘展示 (一) 
+            {
+                type: 'image',
+                title: "可爱的瑞希",
+                imageSrc: "お先に失礼！_特訓前.jpg", 
+                caption: "初始立绘：充满好奇和活力。",
+                backgroundImg: 'ハーミット・リバース_特訓後.jpg'
+            },
+            
+            // 阶段 4: 结束 
+            {
+                type: 'end',
+                title: "感谢您的观看",
+                text: "瑞希的故事，仍在继续...",
+                backgroundImg: 'ボクのまま描く明日_特訓後.png' 
+            }
+        ];
+
+        // ----------------- 倒计时和渲染函数 -----------------
+
+        const pad = (num) => num < 10 ? '0' + num : num;
+
+        function updateCountdownDisplay() {
+            const now = new Date().getTime();
+            const distance = targetDate - now;
+            
+            const countdownElement = document.getElementById("countdown");
+            if (!countdownElement) {
+                if (countdownInterval) clearInterval(countdownInterval);
+                return;
+            }
+
+            if (distance < 0) {
+                clearInterval(countdownInterval); 
+                countdownElement.innerHTML = `<span class="number">00</span><span class="number">00</span><span class="number">00</span><span class="number">00</span>`;
+            } else {
+                const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+                countdownElement.innerHTML = 
+                    `<span class="number">${pad(days)}</span>
+                     <span class="number">${pad(hours)}</span>
+                     <span class="number">${pad(minutes)}</span>
+                     <span class="number">${pad(seconds)}</span>`;
+            }
+        }
+
+        function renderCountdown() {
+            displayContent.innerHTML = `
+                <h1 class="countdown-main-title">晓山瑞希生日倒计时</h1>
+                <div id="countdown" class="countdown-display">加载中...</div>
+                <div class="countdown-units" style="margin-top: 20px;">
+                    <span class="unit-label" style="padding: 0 1vw;">DAYS</span>
+                    <span class="unit-label" style="padding: 0 1vw;">HOURS</span>
+                    <span class="unit-label" style="padding: 0 1vw;">MINUTES</span>
+                    <span class="unit-label" style="padding: 0 1vw;">SECONDS</span>
+                </div>
+            `;
+            
+            updateCountdownDisplay(); 
+            if (countdownInterval) clearInterval(countdownInterval); 
+            countdownInterval = setInterval(updateCountdownDisplay, 1000); 
+            
+            clickPrompt.style.display = 'block'; 
+        }
+
+        function renderStage(stage) {
+            let html = '';
+                
+            if (stage.title) {
+                html += `<h2 class="stage-title">${stage.title}</h2>`;
+            }
+
+            if (stage.type === 'text' || stage.type === 'end') {
+                html += `<p class="stage-text">${stage.text}</p>`;
+            } 
+            
+            else if (stage.type === 'image') {
+                html += `<img src="${stage.imageSrc}" class="stage-image image-fade-in" alt="${stage.title}" />`;
+                if (stage.caption) {
+                    html += `<p class="stage-text" style="margin-top: 20px;">${stage.caption}</p>`;
+                }
+            } 
+            
+            else if (stage.type === 'table') {
+                html += `<div class="stage-data-container data-container-fade-in">`;
+                
+                stage.data.forEach(row => {
+                    html += `
+                        <div class="data-row">
+                            <span class="data-key">${row.key}</span>
+                            <span class="data-value">${row.value}</span>
+                        </div>
+                    `;
+                });
+                
+                html += `</div>`;
+            }
+            
+            // 内容淡出
+            displayContent.classList.add('content-fade-out');
+            
+            setTimeout(() => {
+                displayContent.innerHTML = html;
+                displayContent.classList.remove('content-fade-out');
+                displayContent.classList.add('content-fade-in'); 
+            }, 300); 
+
+            clickPrompt.style.display = stage.type === 'end' ? 'none' : 'block';
+        }
+
+
+        // ----------------- 主流程控制 (前进/后退/渲染) -----------------
+
+        // 核心渲染和过渡逻辑
+        function transitionToStage(index) {
+            if (index < 0 || index >= storyStages.length) {
+                isTransitioning = false;
+                return; 
+            }
+            
+            const previousStage = currentStage;
+            currentStage = index;
+
+            // 清除倒计时定时器（如果需要）
+            if (storyStages[previousStage]?.type === 'countdown' && index !== previousStage) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+
+            const stage = storyStages[currentStage];
+            
+            // 背景切换与渲染
+            if (stage.backgroundImg) {
+                const container = document.getElementById('story-container');
+                
+                displayContent.classList.remove('content-fade-in'); 
+                container.style.backgroundImage = `url('${stage.backgroundImg}')`;
+                displayContent.classList.add('content-fade-out');
+                
+                // 延迟渲染新内容，等待内容淡出动画 (300ms)
+                setTimeout(() => {
+                    if (stage.type === 'countdown') {
+                        renderCountdown();
+                    } else {
+                        renderStage(stage);
+                    }
+                    displayContent.classList.remove('content-fade-out');
+                    
+                    // 标记过渡完成
+                    setTimeout(() => {
+                        isTransitioning = false;
+                    }, 400); 
+                    
+                }, 300); 
+            } else {
+                // 没有背景切换，直接渲染
+                if (stage.type === 'countdown') {
+                    renderCountdown();
+                } else {
+                    renderStage(stage);
+                }
+                isTransitioning = false;
+            }
+        }
+
+        // 前进一页 (滚轮向下 或 左键点击)
+        function advanceStory() {
+            if (isTransitioning || currentStage >= storyStages.length - 1) {
+                return;
+            }
+            isTransitioning = true;
+            transitionToStage(currentStage + 1);
+        }
+
+        // 后退一页 (滚轮向上)
+        function goBackStory() {
+            if (isTransitioning || currentStage <= 0) {
+                return;
+            }
+            isTransitioning = true;
+            transitionToStage(currentStage - 1);
+        }
+
+        // ----------------- 滚轮事件监听 -----------------
+        function handleWheel(event) {
+            event.preventDefault(); // 阻止默认的页面滚动行为
+            
+            if (isTransitioning) {
+                return;
+            }
+
+            // event.deltaY > 0 表示滚轮向下滚动 (前进)
+            if (event.deltaY > 0) {
+                advanceStory();
+            } 
+            // event.deltaY < 0 表示滚轮向上滚动 (后退)
+            else if (event.deltaY < 0) {
+                goBackStory();
+            }
+        }
+        
+        // ----------------- 点击事件监听 -----------------
+        function handleClick(event) {
+            // 确保只有左键 (event.button === 0) 触发前进
+            if (event.button === 0) {
+                advanceStory();
+            }
+        }
+
+
+        // 初始渲染
+        transitionToStage(0);
+
+        // **设置所有监听器**
+        
+        // 1. 滚轮事件 (前进/后退)
+        storyContainer.addEventListener('wheel', handleWheel, { passive: false }); 
+        
+        // 2. 左键点击事件 (前进)
+        storyContainer.addEventListener('click', handleClick);
+    </script>
+</body>
+</html>
